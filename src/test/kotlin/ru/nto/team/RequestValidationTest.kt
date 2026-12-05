@@ -6,6 +6,22 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 
 class RequestValidationTest {
+    @Test
+    fun `Unicode code point boundaries apply to every text field and rejection comment`() {
+        val symbol = "\uD83D\uDE00"
+        RequestValidation.create(valid.copy(fullName = symbol.repeat(5), purpose = symbol.repeat(5)), now)
+        for (body in listOf(valid.copy(fullName = symbol.repeat(4)), valid.copy(purpose = symbol.repeat(4)),
+            valid.copy(fullName = symbol.repeat(151)), valid.copy(organization = symbol.repeat(151)),
+            valid.copy(purpose = symbol.repeat(201)))) {
+            assertThrows(FieldValidationException::class.java) { RequestValidation.create(body, now) }
+        }
+        RequestValidation.decision(DecisionBody("REJECTED", symbol))
+        RequestValidation.decision(DecisionBody("REJECTED", symbol.repeat(500)))
+        assertThrows(FieldValidationException::class.java) {
+            RequestValidation.decision(DecisionBody("REJECTED", symbol.repeat(501)))
+        }
+    }
+
     private val now = LocalDateTime.of(2030, 1, 15, 10, 0)
     private val valid = CreateRequestBody("Гость Теста", "+79990000000", null, "Встреча", "2030-01-15T10:00:00", "2030-01-15T11:00:00")
 

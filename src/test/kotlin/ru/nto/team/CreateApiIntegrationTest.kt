@@ -32,7 +32,7 @@ class CreateApiIntegrationTest @Autowired constructor(
     @TestConfiguration
     class FixedTime {
         @Bean @Primary
-        fun testClock(): Clock = Clock.fixed(Instant.parse("2030-01-15T07:00:00.500Z"), ZoneId.of("Europe/Moscow"))
+        fun testClock(): Clock = Clock.fixed(Instant.parse("2030-01-15T07:00:00.500Z"), ZoneId.of("UTC"))
     }
 
     private fun body(from: String = "2030-01-15T11:00:00", to: String = "2030-01-15T12:00:00") =
@@ -41,6 +41,21 @@ class CreateApiIntegrationTest @Autowired constructor(
     private fun post(code: String, data: Any) = mvc.post("/api/$code/requests") {
         contentType = MediaType.APPLICATION_JSON
         content = if (data is String) data else mapper.writeValueAsString(data)
+    }
+
+    @Test
+    fun `non BMP field maxima persist in PostgreSQL without UTF16 overcounting`() {
+        val emoji = "\uD83D\uDE00"
+        val result = post("1111", body().copy(fullName = emoji.repeat(150),
+            organization = emoji.repeat(150), purpose = emoji.repeat(200))).andExpect {
+            status { isCreated() }
+        }.andReturn()
+        val id = mapper.readTree(result.response.contentAsString)["id"].asLong()
+        em.flush(); em.clear()
+        val saved = requests.findById(id).orElseThrow()
+        assertThat(saved.fullName).isEqualTo(emoji.repeat(150))
+        assertThat(saved.organization).isEqualTo(emoji.repeat(150))
+        assertThat(saved.purpose).isEqualTo(emoji.repeat(200))
     }
 
     @Test

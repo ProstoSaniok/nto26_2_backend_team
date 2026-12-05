@@ -31,7 +31,7 @@ class TransitionApiIntegrationTest @Autowired constructor(
     @TestConfiguration
     class FixedTime {
         @Bean @Primary
-        fun transitionClock(): Clock = Clock.fixed(Instant.parse("2030-01-15T07:00:00.987Z"), ZoneId.of("Europe/Moscow"))
+        fun transitionClock(): Clock = Clock.fixed(Instant.parse("2030-01-15T07:00:00.987Z"), ZoneId.of("UTC"))
     }
 
     private val created = LocalDateTime.of(2029, 12, 1, 9, 0)
@@ -96,6 +96,7 @@ class TransitionApiIntegrationTest @Autowired constructor(
         for ((target, inputComment, expectedComment) in listOf(
             Triple("APPROVED", "ignored", null), Triple("REJECTED", "  Причина  ", "Причина"),
             Triple("REJECTED", "x".repeat(500), "x".repeat(500)),
+            Triple("REJECTED", "\uD83D\uDE00".repeat(500), "\uD83D\uDE00".repeat(500)),
         )) {
             val request = seed()
             decide(request.id, """{"status":" $target ","comment":"$inputComment"}""").andExpect {

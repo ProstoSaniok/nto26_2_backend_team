@@ -4,6 +4,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.LocalDateTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /*
@@ -43,7 +44,7 @@ class RequestService(
     @Transactional
     fun create(code: String, body: CreateRequestBody): RequestDetailsDto {
         val host = staff.requireStaff(code)
-        val now = LocalDateTime.now(clock)
+        val now = LocalDateTime.ofInstant(clock.instant(), ZoneId.of("Europe/Moscow"))
         val input = RequestValidation.create(body, now)
         if (requests.existsOverlapping(
                 host.id, input.phone, listOf(RequestStatus.PENDING, RequestStatus.APPROVED),
@@ -76,7 +77,8 @@ class RequestService(
         if (request.status != RequestStatus.PENDING) throw ApiException(409, "Invalid status transition")
         request.status = status
         request.comment = comment
-        request.updatedAt = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)
+        request.updatedAt = LocalDateTime.ofInstant(clock.instant(), ZoneId.of("Europe/Moscow"))
+            .truncatedTo(ChronoUnit.SECONDS)
         return requests.save(request).toDetailsDto()
     }
 }

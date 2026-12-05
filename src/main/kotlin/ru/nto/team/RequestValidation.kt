@@ -11,6 +11,7 @@ data class ValidatedRequest(
 )
 
 object RequestValidation {
+    private fun String.characterCount(): Int = codePointCount(0, length)
     fun decision(body: DecisionBody): Pair<RequestStatus, String?> {
         val errors = linkedMapOf<String, String>()
         val status = when (body.status?.trim()) {
@@ -20,7 +21,7 @@ object RequestValidation {
         }
         val comment = body.comment?.trim()
         if (status == null) errors["status"] = "Допустимы APPROVED и REJECTED"
-        if (status == RequestStatus.REJECTED && (comment == null || comment.length !in 1..500)) {
+        if (status == RequestStatus.REJECTED && (comment == null || comment.characterCount() !in 1..500)) {
             errors["comment"] = "Для отклонения нужен комментарий от 1 до 500 символов"
         }
         if (errors.isNotEmpty()) throw FieldValidationException(errors)
@@ -38,10 +39,10 @@ object RequestValidation {
         val phone = body.phone?.trim().orEmpty()
         val organization = body.organization?.trim()?.takeIf { it.isNotEmpty() }
         val purpose = body.purpose?.trim().orEmpty()
-        if (name.length !in 5..150) errors["fullName"] = "ФИО должно содержать от 5 до 150 символов"
+        if (name.characterCount() !in 5..150) errors["fullName"] = "ФИО должно содержать от 5 до 150 символов"
         if (!phonePattern.matches(phone)) errors["phone"] = "Телефон должен содержать +7 и десять цифр"
-        if (organization != null && organization.length > 150) errors["organization"] = "Не более 150 символов"
-        if (purpose.length !in 5..200) errors["purpose"] = "Цель должна содержать от 5 до 200 символов"
+        if (organization != null && organization.characterCount() > 150) errors["organization"] = "Не более 150 символов"
+        if (purpose.characterCount() !in 5..200) errors["purpose"] = "Цель должна содержать от 5 до 200 символов"
 
         fun parse(value: String?, field: String): LocalDateTime? {
             val text = value?.trim().orEmpty()

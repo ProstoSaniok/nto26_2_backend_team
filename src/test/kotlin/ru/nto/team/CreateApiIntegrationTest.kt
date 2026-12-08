@@ -59,6 +59,39 @@ class CreateApiIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `null characters return all field errors without inserting a request`() {
+        val before = requests.findAll().map { it.toDetailsDto() }
+        for (invalid in listOf(body().copy(fullName = "Review\u0000Guest"),
+            body().copy(organization = "Review\u0000Org"), body().copy(purpose = "Review\u0000Purpose"))) {
+            post("1111", invalid).andExpect { status { isBadRequest() } }
+            em.flush(); em.clear()
+            assertThat(requests.findAll().map { it.toDetailsDto() }).isEqualTo(before)
+        }
+        post("1111", body().copy(fullName = "Review\u0000Guest", organization = "Review\u0000Org",
+            purpose = "Review\u0000Purpose", phone = "invalid")).andExpect {
+            status { isBadRequest() }
+            for (field in listOf("fullName", "organization", "purpose", "phone")) {
+                jsonPath("$.errors.$field") { isNotEmpty() }
+            }
+        }
+        assertThat(requests.findAll().map { it.toDetailsDto() }).isEqualTo(before)
+    }
+
+    @org.junit.jupiter.api.Disabled("DEV-CHECK-003/D-01: protected JsonConfiguration requires owner approval")
+    @Test
+    fun `trailing root JSON must reject creation before authorization and preserve database`() {
+        val before = requests.findAll().map { it.toDetailsDto() }
+        val json = mapper.writeValueAsString(body()) + " {}"
+        for (code in listOf("1111", "Z9z9")) {
+            post(code, json).andExpect {
+                status { isBadRequest() }; jsonPath("$.error") { value("Invalid request body") }
+            }
+        }
+        em.flush(); em.clear()
+        assertThat(requests.findAll().map { it.toDetailsDto() }).isEqualTo(before)
+    }
+
+    @Test
     fun `successful POST persists normalized fields owner nulls and truncated timestamps`() {
         val result = post("1111", body()).andExpect {
             status { isCreated() }; jsonPath("$.status") { value("PENDING") }

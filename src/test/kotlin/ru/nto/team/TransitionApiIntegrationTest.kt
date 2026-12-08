@@ -54,6 +54,31 @@ class TransitionApiIntegrationTest @Autowired constructor(
     }
 
     @Test
+    fun `null character rejection comment is rejected before mutation while approval ignores it`() {
+        val id = seed().id
+        val before = snapshot()
+        decide(id, """{"status":"REJECTED","comment":"Review\u0000Reason"}""").andExpect {
+            status { isBadRequest() }; jsonPath("$.errors.comment") { isNotEmpty() }
+        }
+        assertThat(snapshot()).isEqualTo(before)
+        decide(id, """{"status":"APPROVED","comment":"Review\u0000Reason"}""").andExpect {
+            status { isOk() }; jsonPath("$.status") { value("APPROVED") }
+        }
+        assertThat(snapshot().first { it.id == id }.comment).isNull()
+    }
+
+    @org.junit.jupiter.api.Disabled("DEV-CHECK-003/D-01: protected JsonConfiguration requires owner approval")
+    @Test
+    fun `trailing root JSON must reject guard decision and preserve status and dates`() {
+        val id = seed().id
+        val before = snapshot()
+        decide(id, """{"status":"APPROVED"} {}""").andExpect {
+            status { isBadRequest() }; jsonPath("$.error") { value("Invalid request body") }
+        }
+        assertThat(snapshot()).isEqualTo(before)
+    }
+
+    @Test
     fun `owner cancellation persists full result timestamp and rejects repeats`() {
         val request = seed()
         mvc.post("/api/1111/requests/${request.id}/cancel").andExpect {

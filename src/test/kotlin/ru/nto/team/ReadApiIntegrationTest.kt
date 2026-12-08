@@ -17,6 +17,22 @@ class ReadApiIntegrationTest @Autowired constructor(
     private val staff: StaffRepository,
     private val requests: PassRequestRepository,
 ) {
+    @org.junit.jupiter.api.Disabled("DEV-CHECK-002/D-01: protected admin interceptor requires owner approval")
+    @Test
+    fun `admin as employee code must produce invalid code on user request routes`() {
+        for (path in listOf("/api/admin/requests", "/api/admin/requests/1")) {
+            mvc.get(path).andExpect {
+                status { isBadRequest() }; content { json("""{"error":"Invalid code format"}""", true) }
+            }
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/admin/requests/1/cancel"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest())
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/admin/requests")
+            .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{"))
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isBadRequest())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.error").value("Invalid request body"))
+    }
+
     private val time = LocalDateTime.of(2031, 2, 3, 10, 0)
 
     private fun save(host: Staff, from: LocalDateTime, status: RequestStatus) = requests.saveAndFlush(

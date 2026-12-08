@@ -24,6 +24,9 @@ object RequestValidation {
         if (status == RequestStatus.REJECTED && (comment == null || comment.characterCount() !in 1..500)) {
             errors["comment"] = "Для отклонения нужен комментарий от 1 до 500 символов"
         }
+        if (status == RequestStatus.REJECTED && comment != null && '\u0000' in comment) {
+            errors["comment"] = "Комментарий содержит недопустимый нулевой символ"
+        }
         if (errors.isNotEmpty()) throw FieldValidationException(errors)
         return status!! to if (status == RequestStatus.REJECTED) comment else null
     }
@@ -43,6 +46,9 @@ object RequestValidation {
         if (!phonePattern.matches(phone)) errors["phone"] = "Телефон должен содержать +7 и десять цифр"
         if (organization != null && organization.characterCount() > 150) errors["organization"] = "Не более 150 символов"
         if (purpose.characterCount() !in 5..200) errors["purpose"] = "Цель должна содержать от 5 до 200 символов"
+        for ((field, value) in listOf("fullName" to name, "organization" to organization, "purpose" to purpose)) {
+            if (value != null && '\u0000' in value) errors[field] = "Поле содержит недопустимый нулевой символ"
+        }
 
         fun parse(value: String?, field: String): LocalDateTime? {
             val text = value?.trim().orEmpty()

@@ -95,7 +95,6 @@ class CreateApiIntegrationTest @Autowired constructor(
         assertThat(requests.findAll().map { it.toDetailsDto() }).isEqualTo(before)
     }
 
-    @org.junit.jupiter.api.Disabled("DEV-CHECK-003/D-01: protected JsonConfiguration requires owner approval")
     @Test
     fun `trailing root JSON must reject creation before authorization and preserve database`() {
         val before = requests.findAll().map { it.toDetailsDto() }

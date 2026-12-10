@@ -17,7 +17,6 @@ class ReadApiIntegrationTest @Autowired constructor(
     private val staff: StaffRepository,
     private val requests: PassRequestRepository,
 ) {
-    @org.junit.jupiter.api.Disabled("DEV-CHECK-002/D-01: protected admin interceptor requires owner approval")
     @Test
     fun `admin as employee code must produce invalid code on user request routes`() {
         for (path in listOf("/api/admin/requests", "/api/admin/requests/1")) {

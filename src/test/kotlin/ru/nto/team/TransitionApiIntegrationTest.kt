@@ -77,7 +77,6 @@ class TransitionApiIntegrationTest @Autowired constructor(
         assertThat(snapshot()).isEqualTo(before)
     }
 
-    @org.junit.jupiter.api.Disabled("DEV-CHECK-003/D-01: protected JsonConfiguration requires owner approval")
     @Test
     fun `trailing root JSON must reject guard decision and preserve status and dates`() {
         val id = seed().id

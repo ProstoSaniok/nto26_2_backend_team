@@ -77,6 +77,24 @@ class CreateApiIntegrationTest @Autowired constructor(
         assertThat(requests.findAll().map { it.toDetailsDto() }).isEqualTo(before)
     }
 
+    @Test
+    fun `unpaired Unicode surrogates return field errors without inserting a request`() {
+        val before = requests.findAll().map { it.toDetailsDto() }
+        val data = mapper.writeValueAsString(body().copy(
+            fullName = "GuestNAME", organization = "GuestORG", purpose = "GuestPURPOSE",
+        )).replace("NAME", """\uD800""")
+            .replace("ORG", """\uDC00""")
+            .replace("PURPOSE", """\uD800""")
+        post("1111", data).andExpect {
+            status { isBadRequest() }
+            for (field in listOf("fullName", "organization", "purpose")) {
+                jsonPath("$.errors.$field") { isNotEmpty() }
+            }
+        }
+        em.flush(); em.clear()
+        assertThat(requests.findAll().map { it.toDetailsDto() }).isEqualTo(before)
+    }
+
     @org.junit.jupiter.api.Disabled("DEV-CHECK-003/D-01: protected JsonConfiguration requires owner approval")
     @Test
     fun `trailing root JSON must reject creation before authorization and preserve database`() {

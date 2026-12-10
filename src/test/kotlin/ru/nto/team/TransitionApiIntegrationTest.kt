@@ -67,6 +67,16 @@ class TransitionApiIntegrationTest @Autowired constructor(
         assertThat(snapshot().first { it.id == id }.comment).isNull()
     }
 
+    @Test
+    fun `unpaired Unicode surrogate in rejection comment does not change request`() {
+        val id = seed().id
+        val before = snapshot()
+        decide(id, """{"status":"REJECTED","comment":"Reason\uD800"}""").andExpect {
+            status { isBadRequest() }; jsonPath("$.errors.comment") { isNotEmpty() }
+        }
+        assertThat(snapshot()).isEqualTo(before)
+    }
+
     @org.junit.jupiter.api.Disabled("DEV-CHECK-003/D-01: protected JsonConfiguration requires owner approval")
     @Test
     fun `trailing root JSON must reject guard decision and preserve status and dates`() {

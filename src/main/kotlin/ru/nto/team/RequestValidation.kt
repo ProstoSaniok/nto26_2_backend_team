@@ -12,6 +12,13 @@ data class ValidatedRequest(
 
 object RequestValidation {
     private fun String.characterCount(): Int = codePointCount(0, length)
+
+    private fun String.storageError(): String? = when {
+        '\u0000' in this -> "Поле содержит недопустимый нулевой символ"
+        codePoints().anyMatch { it in 0xD800..0xDFFF } -> "Поле содержит непарный суррогат Unicode"
+        else -> null
+    }
+
     fun decision(body: DecisionBody): Pair<RequestStatus, String?> {
         val errors = linkedMapOf<String, String>()
         val status = when (body.status?.trim()) {
@@ -24,8 +31,8 @@ object RequestValidation {
         if (status == RequestStatus.REJECTED && (comment == null || comment.characterCount() !in 1..500)) {
             errors["comment"] = "Для отклонения нужен комментарий от 1 до 500 символов"
         }
-        if (status == RequestStatus.REJECTED && comment != null && '\u0000' in comment) {
-            errors["comment"] = "Комментарий содержит недопустимый нулевой символ"
+        if (status == RequestStatus.REJECTED) {
+            comment?.storageError()?.let { errors["comment"] = it }
         }
         if (errors.isNotEmpty()) throw FieldValidationException(errors)
         return status!! to if (status == RequestStatus.REJECTED) comment else null
@@ -47,7 +54,7 @@ object RequestValidation {
         if (organization != null && organization.characterCount() > 150) errors["organization"] = "Не более 150 символов"
         if (purpose.characterCount() !in 5..200) errors["purpose"] = "Цель должна содержать от 5 до 200 символов"
         for ((field, value) in listOf("fullName" to name, "organization" to organization, "purpose" to purpose)) {
-            if (value != null && '\u0000' in value) errors[field] = "Поле содержит недопустимый нулевой символ"
+            value?.storageError()?.let { errors[field] = it }
         }
 
         fun parse(value: String?, field: String): LocalDateTime? {

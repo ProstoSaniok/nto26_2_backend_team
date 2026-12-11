@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit
 @Service
 class RequestService(
     private val staff: StaffService,
+    private val staffRepository: StaffRepository,
     private val requests: PassRequestRepository,
     private val clock: Clock,
 ) {
@@ -46,6 +47,7 @@ class RequestService(
         val host = staff.requireStaff(code)
         val now = LocalDateTime.ofInstant(clock.instant(), ZoneId.of("Europe/Moscow"))
         val input = RequestValidation.create(body, now)
+        staffRepository.lockById(host.id)
         if (requests.existsOverlapping(
                 host.id, input.phone, listOf(RequestStatus.PENDING, RequestStatus.APPROVED),
                 input.validFrom, input.validTo,
@@ -61,14 +63,14 @@ class RequestService(
     @Transactional
     fun cancel(code: String, id: Long): RequestDetailsDto {
         val host = staff.requireStaff(code)
-        val request = requests.findByIdAndHostId(id, host.id)
+        val request = requests.lockByIdAndHostId(id, host.id)
             ?: throw ApiException(404, "Request not found")
         return transition(request, RequestStatus.CANCELLED, null)
     }
 
     @Transactional
     fun decide(id: Long, body: DecisionBody): RequestDetailsDto {
-        val request = requests.findById(id).orElseThrow { ApiException(404, "Request not found") }
+        val request = requests.lockById(id) ?: throw ApiException(404, "Request not found")
         val (status, comment) = RequestValidation.decision(body)
         return transition(request, status, comment)
     }
